@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart YT Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            transition: transform 0.3s ease;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #764ba2;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .thumbnail-preview {
+            width: 100%;
+            height: 180px;
+            background: #eee;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            background-size: cover;
+            background-position: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="glass-card">
+    <div class="text-center mb-6">
+        <h1 class="text-3xl font-bold text-gray-800"><i class="fab fa-youtube text-red-600"></i> YT Downloader</h1>
+        <p class="text-gray-500 mt-2">আপনার পছন্দের ভিডিওটি সহজে ডাউনলোড করুন</p>
+    </div>
+
+    <div id="preview" class="thumbnail-preview"></div>
+
+    <div class="space-y-4">
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">ভিডিও লিংক দিন</label>
+            <div class="relative">
+                <input type="text" id="videoUrl" placeholder="https://youtu.be/..." 
+                       class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:outline-none transition">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">কোয়ালিটি সিলেক্ট করুন</label>
+            <select id="quality" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                <option value="1080p">1080p (Full HD)</option>
+                <option value="720p" selected>720p (HD)</option>
+                <option value="480p">480p</option>
+                <option value="360p">360p</option>
+                <option value="240p">240p</option>
+                <option value="144p">144p</option>
+            </select>
+        </div>
+
+        <button onclick="fetchDownloadLink()" id="btnText" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-3 rounded-xl hover:shadow-lg transition transform hover:-translate-y-1 active:scale-95 flex items-center justify-center space-x-2">
+            <span>লিংক তৈরি করুন</span>
+            <div id="loader" class="loader ml-2"></div>
+        </button>
+    </div>
+
+    <div id="result" class="mt-6 hidden p-4 bg-green-50 border border-green-200 rounded-xl text-center">
+        <p class="text-green-700 font-semibold mb-3">ভিডিও প্রস্তুত!</p>
+        <a id="downloadBtn" href="#" target="_blank" class="inline-block bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition">
+            <i class="fas fa-download"></i> এখন ডাউনলোড করুন
+        </a>
+    </div>
+
+    <div id="error" class="mt-6 hidden p-4 bg-red-50 border border-red-200 rounded-xl text-center text-red-600">
+    </div>
+</div>
+
+<script>
+    const input = document.getElementById('videoUrl');
+    const preview = document.getElementById('preview');
+
+    // YouTube Thumbnail Preview Logic
+    input.addEventListener('input', () => {
+        const url = input.value;
+        const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+        const match = url.match(regExp);
+        if (match && match[2].length == 11) {
+            const videoId = match[2];
+            preview.style.backgroundImage = `url('https://img.youtube.com/vi/${videoId}/mqdefault.jpg')`;
+            preview.style.display = 'block';
+        } else {
+            preview.style.display = 'none';
+        }
+    });
+
+    async function fetchDownloadLink() {
+        const url = document.getElementById('videoUrl').value;
+        const format = document.getElementById('quality').value;
+        const loader = document.getElementById('loader');
+        const btnText = document.querySelector('#btnText span');
+        const resultDiv = document.getElementById('result');
+        const errorDiv = document.getElementById('error');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        if (!url) {
+            showError('দয়া করে একটি লিংক দিন!');
+            return;
+        }
+
+        // UI Reset
+        resultDiv.classList.add('hidden');
+        errorDiv.classList.add('hidden');
+        loader.style.display = 'inline-block';
+        btnText.innerText = 'কাজ চলছে...';
+
+        try {
+            const apiUrl = `https://www.gajarbotol.site/Tech_master/api/yt-mp4.php?url=${encodeURIComponent(url)}&format=${format}`;
+            
+            const response = await fetch(apiUrl);
+            const data = await response.json();
+
+            if (data && data.url) {
+                downloadBtn.href = data.url;
+                resultDiv.classList.remove('hidden');
+            } else {
+                showError('দুঃখিত, ডাউনলোড লিংক খুঁজে পাওয়া যায়নি। ইউআরএল চেক করুন।');
+            }
+        } catch (error) {
+            showError('সার্ভার ত্রুটি! আবার চেষ্টা করুন।');
+        } finally {
+            loader.style.display = 'none';
+            btnText.innerText = 'লিংক তৈরি করুন';
+        }
+    }
+
+    function showError(msg) {
+        const errorDiv = document.getElementById('error');
+        errorDiv.innerText = msg;
+        errorDiv.classList.remove('hidden');
+    }
+</script>
+
+</body>
+  </html>
